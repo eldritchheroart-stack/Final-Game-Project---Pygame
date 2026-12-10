@@ -7,6 +7,7 @@ import random
 ##############
 
 pygame.init()
+pygame.mixer.init()
 
 clock = pygame.time.Clock()
 
@@ -37,48 +38,64 @@ redMoleHit = pygame.image.load("redMole_Hit.png")
 
 mechMole = pygame.image.load("mechMole.png")
 
+# loseBackground = pygame.image.load("loseBackground.jpg")
+# loseBackground = pygame.transform.scale(loseBackground, (width, height)) 
 
-# ----------- GENERAL VARIABLES -----------
+# ----------- TIMERS -----------
 
-# Fonts
+gameTimer = 20000
+gameEnd = pygame.time.get_ticks() + gameTimer
+
+blueTimer = 1000
+redTimer = 1000
+
+mechTimer = 10500
+mechEnd = 0
+
+# ----------- FONTS AND TEXT -----------
+
+# Fonts -----
 smallFont = pygame.font.SysFont("comicsansms", 25)
 medFont = pygame.font.SysFont("comicsansms", 40)
+urgentFont = pygame.font.SysFont("ocraextended", 80)
 bigFont = pygame.font.SysFont("calibri", 100)
 
-# Display objective
+# Display objective -----
 objectiveText = smallFont.render("Click the blue moles!", True, (255, 255, 255))
 otX = (width - objectiveText.get_width()) // 2
 otY = height - 50
 
-# Display score
+# Display score -----
 score = 0
-scoreGoal = 5
+scoreGoal = 26
 scoreText = smallFont.render(f"Score: {score}", True, (255, 255, 255))
 scoreX = 10
 scoreY = 10
 
-
-
-# Timers
-gameTimer = 5000
-gameEnd = pygame.time.get_ticks() + gameTimer
-
-blueTimer = 1500
-redTimer = 1500
-mechTimer = 10000
-
-# Display Game Timer
+# Display Game Timer -----
 timerText = medFont.render("Text", True, (255, 255,255))
 timer_rect = timerText.get_rect()
 
-timer_rect.x = (screen.get_width() + 10) + - timer_rect.width
+timer_rect.x = (screen.get_width() + 10) - timer_rect.width
 timer_rect.y = 30
 
-# MECH START SCREEN
+# MECH START SCREEN -----
 getReadyText = bigFont.render("GET READY!", True, (255, 255, 255))
 getReady_rect = getReadyText.get_rect()
 
-# ----------- REPLAY SCREEN VARIABLES -----------
+# Display Mech Timer -----
+mechTimerText = urgentFont.render(f"{mechTimer // 1000}", True, (255, 0, 0))
+mechTimer_rect = mechTimerText.get_rect()
+
+mechTimer_rect.x = (screen.get_width() - 10) - mechTimer_rect.width
+mechTimer_rect.y = 10
+# ----------- MUSIC AND SOUND -----------
+
+# pygame.mixer.music.load("bgmusic.wav")
+# pygame.mixer.music.set_volume(0.3)
+
+
+# ----------- REPLAY SCREEN -----------
 
 # Replay screen Set up
 replayScreen = False
@@ -92,16 +109,16 @@ playAgainText = bigFont.render("Play Again?", True, (0, 200, 0))
 paX = width/2 - playAgainText.get_rect().width/2
 
 # Setting up YES/NO Text
-yesText = smallFont.render("YES", True, (0, 200, 0))
+yesText = medFont.render("YES", True, (0, 200, 0))
 yesX = width/4 - yesText.get_rect().width/2
-noText = smallFont.render("NO", True, (0, 200, 9))
-noX = width - width/4 - yesText.get_rect().width/2
+noText = medFont.render("NO", True, (0, 200, 9))
+noX = width - width/4 - noText.get_rect().width/2
 
 
 
 # ----------- MOLE VARIABLES -----------
 moleHitTime = 5000
-mechHitTime = 10
+
 
 blueMoleNum = 4
 redMoleNum = 5
@@ -112,19 +129,22 @@ blueRespawn = []
 
 redPos = []
 redRespawn = []
-
+ 
 blueHit = []
 redHit = []
 
 # ----------- MECH MOLE VARIABLES -----------
 mechVisible = False
 
+# How long the slight;y bigger sprite holds
+mechHitTime = 50
+
 mechClicks = 0
-mechGoal = 500
+mechGoal = 50
 
 # Signifies start of mech phase so GET READY appears; Determines how long before mechVisible == True
 mechStart = False
-mechWait = 2000
+mechWait = 3000
 
 # Mech position at center
 mechX = width // 2
@@ -158,7 +178,16 @@ occupiedPositions = []
 
 # ----------- FUNCTIONS -----------
 
+# This will make it so I don't have to do make sprite coordinates calculations everytime I want to click a sprite
+def spriteClicked(coords, x, y, sprite):
 
+    if coords[0] >= x - sprite.get_width()/2 and coords[0] <= x + sprite.get_width()/2 and coords[1] >= y - sprite.get_height()/2 and coords[1] <= y + sprite.get_height()/2:
+
+        return True
+
+    else:
+
+        return False
 
 # ----------- GAME LOGIC -----------
 
@@ -219,74 +248,118 @@ while gameOver == False:
 
     clock.tick(60)
 
+    # Background music
+    # pygame.mixer.music.play(-1)  # Loop
+
     # Get the current game time
     currentTime = pygame.time.get_ticks()
 
-    # Event to quit application
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            gameOver = True
-
     # Reset Mole Sprite after click / At Respawn
+   
     blueMole = blueMoleUp
     redMole = redMoleUp
 
-    # ----------- CLICK CHECKING -----------
+    
+    for event in pygame.event.get():
+        
+        # Event to quit application
+        if event.type == pygame.QUIT:
+            gameOver = True
 
-    # If left click
-    if pygame.mouse.get_pressed()[0]:
 
-        coords = pygame.mouse.get_pos()
+        # ----------- CLICK CHECKING -----------
+        # NOTE: Holding the button is making mech phase too easy <---- Fix soon
 
-        # Check score Goal for click to make sure moles arent clicked
-        if score < scoreGoal:
-            # Blue Mole Clicked
-            iterator = 0
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:
 
-            while iterator < blueMoleNum:
+                coords = event.pos
 
-                x = bluePos[iterator][0]
-                y = bluePos[iterator][1]
+                if replayScreen == False:
+                    # Check score Goal for click to make sure moles arent clicked
+                    if score < scoreGoal:
+                        # Blue Mole Clicked
+                        iterator = 0
 
-                if blueHit[iterator] == 0:
-                    if coords[0] >= x - blueMole.get_width()/2 and coords[0] <= x + blueMole.get_width()/2 and coords[1] >= y - blueMole.get_height()/2 and coords[1] <= y + blueMole.get_height()/2:
+                        while iterator < blueMoleNum:
 
-                        score += 1
-                        scoreText = smallFont.render(f"Score: {score}", True, (255,255,255))
-                        
-                        
-                        # Change mole sprite to blueMoleHit sprite, hold for .05 seconds, disappear as planned and continue loop
+                            x = bluePos[iterator][0]
+                            y = bluePos[iterator][1]
 
-                        blueHit[iterator] = currentTime + moleHitTime
+                            if blueHit[iterator] == 0:
+                                if spriteClicked(coords, x, y, blueMole):
 
-                iterator += 1
+                                    score += 1
+                                    scoreText = smallFont.render(f"Score: {score}", True, (255,255,255))
+                                    
+                                    
+                                    # Change mole sprite to blueMoleHit sprite, and hold, disappear as planned and continue loop
 
-            # Red Mole Clicked
-            iterator = 0
+                                    blueHit[iterator] = currentTime + moleHitTime
 
-            while iterator < redMoleNum:
+                            iterator += 1
 
-                x = redPos[iterator][0]
-                y = redPos[iterator][1]
+                        # Red Mole Clicked
+                        iterator = 0
 
-                if redHit[iterator] == 0:
-                    if coords[0] >= x - redMole.get_width()/2 and coords[0] <= x + redMole.get_width()/2 and coords[1] >= y - redMole.get_height()/2 and coords[1] <= y + redMole.get_height()/2:
+                        while iterator < redMoleNum:
 
-                        score -= 2
-                        scoreText = smallFont.render(f"Score: {score}", True, (255,255,255))
+                            x = redPos[iterator][0]
+                            y = redPos[iterator][1]
 
-                        # Change mole sprite to redMoleHit sprite, hold for .05 seconds, disappear as planned and continue loop
+                            if redHit[iterator] == 0:
+                                if spriteClicked(coords, x, y, redMole):
 
-                        redHit[iterator] = currentTime + moleHitTime
+                                    score -= 2
+                                    scoreText = smallFont.render(f"Score: {score}", True, (255,255,255))
 
-                iterator += 1
+                                    # Change mole sprite to redMoleHit sprite, and hold, disappear as planned and continue loop
 
-        # Mech Mole Clicked
-        if mechVisible == True:
-            if coords[0] >= mechX - mechMole.get_width()/2 and coords[0] <= mechX + mechMole.get_width()/2 and coords[1] >= mechY - mechMole.get_height()/2 and coords[1] <= mechY + mechMole.get_height()/2:
+                                    redHit[iterator] = currentTime + moleHitTime
 
-                mechClicks += 1
-                mechHit = currentTime + mechHitTime
+                            iterator += 1
+
+                    # Mech Mole Clicked
+                    if mechVisible == True:
+                        if spriteClicked(coords, mechX, mechY, mechMole):
+
+                            mechClicks += 1
+                            mechHit = currentTime + mechHitTime
+                
+                # If the replay screen is showing
+                else:
+
+                    # Stop Music
+                    #pygame.mixer.music.stop()
+
+                    # ----------- YES CLICKED -----------
+                    if (coords[0] >= yesX and coords[0] <= yesX + yesText.get_width() and coords[1] >= 450 and coords[1] <= 450 + yesText.get_height()):
+
+                        # Reset the score
+                        score = 0
+
+                        # Update the score text
+                        scoreText = smallFont.render(f"Score: {score}", True, (255, 255, 255))
+
+                        # Restart the mer
+                        gameEnd = currentTime + gameTimer
+
+                        # Return to First Phase
+                        replayScreen = False
+
+                        # Start Music Again
+                        # pygame.mixer.music.play(-1)  # Loop
+
+                    # ----------- NO CLICKED -----------
+                    if (coords[0] >= noX and coords[0] <= noX + noText.get_width() and coords[1] >= 450 and coords[1] <= 450 + noText.get_height()):
+
+                        # Close the game
+                        gameOver = True
+
+
+
+
+
 
 
 # ----------- UPDATING -----------
@@ -294,46 +367,51 @@ while gameOver == False:
     
     # ----------- MOLE RESPAWN -----------
 
-    # Blue Mole Respawn Timer
-    iterator = 0
+    # Only update moles while playing the game
+    if replayScreen == False:
 
-    while iterator < blueMoleNum:
+        # Blue Mole Respawn Timer
+        iterator = 0
 
-        if currentTime - blueRespawn[iterator] >= blueTimer:
+        while iterator < blueMoleNum:
 
-            newPos = random.choice(gridPositions)
+            if currentTime - blueRespawn[iterator] >= blueTimer:
 
-            while newPos in bluePos or newPos in redPos:
                 newPos = random.choice(gridPositions)
 
-            bluePos[iterator] = newPos
-            blueRespawn[iterator] = currentTime
-            blueHit[iterator] = 0
+                while newPos in bluePos or newPos in redPos:
+                    newPos = random.choice(gridPositions)
 
-        iterator += 1
+                bluePos[iterator] = newPos
+                blueRespawn[iterator] = currentTime
+                blueHit[iterator] = 0
 
-    # Red Mole Respawn Timer
-    iterator = 0
+            iterator += 1
 
-    while iterator < redMoleNum:
+        # Red Mole Respawn Timer
+        iterator = 0
 
-        if currentTime - redRespawn[iterator] >= redTimer:
+        while iterator < redMoleNum:
 
-            newPos = random.choice(gridPositions)
+            if currentTime - redRespawn[iterator] >= redTimer:
 
-            while newPos in bluePos or newPos in redPos:
                 newPos = random.choice(gridPositions)
 
-            redPos[iterator] = newPos
-            redRespawn[iterator] = currentTime
-            redHit[iterator] = 0
+                while newPos in bluePos or newPos in redPos:
+                    newPos = random.choice(gridPositions)
 
-        iterator += 1
+                redPos[iterator] = newPos
+                redRespawn[iterator] = currentTime
+                redHit[iterator] = 0
+
+            iterator += 1
+
 
     # ----------- GAME TIMER -----------
     
     # Only run the normal game timer before reaching the score goal
-    if score < scoreGoal:
+    if score < scoreGoal and replayScreen == False:
+
 
         # Subtract the current time from the ending time
         gameCount = gameEnd - currentTime
@@ -343,10 +421,10 @@ while gameOver == False:
             gameCount = 0
             replayScreen = True
 
-
     
         
     # ----------- MECH PHASE -----------
+
 
     # If the player reached score goal
     if score >= scoreGoal:
@@ -368,7 +446,32 @@ while gameOver == False:
 
             # Show the mech
             mechVisible = True
+
+            # Calculate ending time
+            mechEnd = currentTime + mechTimer
+ 
             
+    # ----------- MECH TIMER -----------
+
+    if mechStart == False and mechVisible == True:
+
+        mechCountdown = mechEnd - currentTime
+
+        if mechClicks >= mechGoal:
+            replayScreen = True
+
+        if mechCountdown <= 500:
+
+            mechCountdown = 0
+            replayScreen = True
+
+
+
+
+
+
+
+
 
     # ----------- DRAWING -----------
 
@@ -378,12 +481,21 @@ while gameOver == False:
         screen.fill(black)
 
         iterator = 0
+        # If we have not reached the score goal
         if score < scoreGoal:
 
             # Draw Timer
             showSeconds = gameCount
-            timerText = medFont.render(f"{showSeconds // 1000}", True, (255, 255,255))
-            screen.blit(timerText, timer_rect)
+
+            # As long as gameCount is above 5.999 seconds, text is white
+            if gameCount > 6000:
+                timerText = medFont.render(f"{showSeconds // 1000}", True, (255, 255, 255))
+                screen.blit(timerText, timer_rect)
+
+            # Else, use red urgentFont
+            else:
+                timerText = urgentFont.render(f"{showSeconds // 1000}", True, (255, 0, 0))
+                screen.blit(timerText, timer_rect)
 
             # Draw Blue Moles
             while iterator < blueMoleNum:
@@ -416,7 +528,7 @@ while gameOver == False:
             screen.blit(scoreText, (scoreX, scoreY))
 
         else:
-            # If the mehc phase is starting and if the mech isn't visible
+            # If the mech phase is starting and if the mech isn't visible
             if mechStart == True and mechVisible == False:
 
                 # Center GET READY on the screen
@@ -428,8 +540,12 @@ while gameOver == False:
                 # Change the objective at the bottom to nothing
                 objectiveText = smallFont.render(" ", True, (255, 255, 255))
 
-            # Draw Mech Mole
+            # Draw Mech Mole, Timer, and Objective
             elif mechVisible == True:
+
+                mechSeconds = mechCountdown
+                mechTimerText = urgentFont.render(f"{mechCountdown // 1000}", True, (255, 0, 0))
+                screen.blit(mechTimerText, mechTimer_rect)
 
                 if currentTime < mechHit:
 
@@ -440,10 +556,25 @@ while gameOver == False:
                     screen.blit(mechMole, mechMole.get_rect(center = screen.get_rect().center))
 
                 objectiveText = smallFont.render("CLICK QUICKLY!", True, (255, 255, 255))
-
-           
+        
         
         screen.blit(objectiveText, (otX, otY))
 
-        pygame.display.flip()
+    # Draw the replay screen
+    else:
+
+        # Temporary red lose background
+        screen.fill((150, 0, 0))
+
+        # Draw Play Again?
+        screen.blit(playAgainText, (paX, 150))
+
+        # Draw YES
+        screen.blit(yesText, (yesX, 450))
+
+        # Draw NO
+        screen.blit(noText, (noX, 450))      
+        
+        
+    pygame.display.flip()
        
