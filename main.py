@@ -7,7 +7,7 @@ import random
 ##############
 
 pygame.init()
-pygame.mixer.init()
+pygame.mixer.init(44100, -16, 2, 2048)
 
 clock = pygame.time.Clock()
 
@@ -27,6 +27,13 @@ pygame.display.set_caption("Mole Game")
 # Set game over and replay screen to false
 gameOver = False
 
+
+# -----------------------------------------------------------------------------------------------
+
+
+
+
+
 # ----------- SPRITES AND IMAGES -----------
 blueMole = []
 blueMoleUp = pygame.image.load("blueMole.png")
@@ -41,19 +48,20 @@ mechMole = pygame.image.load("mechMole.png")
 # loseBackground = pygame.image.load("loseBackground.jpg")
 # loseBackground = pygame.transform.scale(loseBackground, (width, height)) 
 
-# ----------- TIMERS -----------
 
+# ----------- TIMERS -----------
 gameTimer = 20000
 gameEnd = pygame.time.get_ticks() + gameTimer
 
-blueTimer = 1000
-redTimer = 1000
+blueTimer = 1500
+redTimer = 2000
 
-mechTimer = 10500
+mechTimer = 15500
 mechEnd = 0
 
-# ----------- FONTS AND TEXT -----------
 
+
+# ----------- FONTS AND TEXT -----------
 # Fonts -----
 smallFont = pygame.font.SysFont("comicsansms", 25)
 medFont = pygame.font.SysFont("comicsansms", 40)
@@ -89,15 +97,23 @@ mechTimer_rect = mechTimerText.get_rect()
 
 mechTimer_rect.x = (screen.get_width() - 10) - mechTimer_rect.width
 mechTimer_rect.y = 10
-# ----------- MUSIC AND SOUND -----------
 
-# pygame.mixer.music.load("bgmusic.wav")
-# pygame.mixer.music.set_volume(0.3)
+
+
+# ----------- MUSIC AND SOUND -----------
+pygame.mixer.music.load("bgmusic1.mp3")
+pygame.mixer.music.set_volume(0.3)
+
+# Background music
+pygame.mixer.music.play(-1)  # Loop
+
+# Sound Effects
+loseSFX = pygame.mixer.Sound("LoseSFX.mp3")
+
+
 
 
 # ----------- REPLAY SCREEN -----------
-
-# Replay screen Set up
 replayScreen = False
 
 # Win Background
@@ -119,7 +135,6 @@ noX = width - width/4 - noText.get_rect().width/2
 # ----------- MOLE VARIABLES -----------
 moleHitTime = 5000
 
-
 blueMoleNum = 4
 redMoleNum = 5
 
@@ -133,14 +148,16 @@ redRespawn = []
 blueHit = []
 redHit = []
 
+
 # ----------- MECH MOLE VARIABLES -----------
 mechVisible = False
+mechMusicStart = False
 
 # How long the slight;y bigger sprite holds
 mechHitTime = 50
 
 mechClicks = 0
-mechGoal = 50
+mechGoal = 65
 
 # Signifies start of mech phase so GET READY appears; Determines how long before mechVisible == True
 mechStart = False
@@ -152,8 +169,8 @@ mechY = height // 2
 
 mechHit = 0
 
-# ----------- GRID VARIABLES -----------
 
+# ----------- GRID VARIABLES -----------
 gridPositions = []
 
 rows = 4
@@ -176,6 +193,16 @@ for row in range(rows):
 
 occupiedPositions = []
 
+
+
+
+# ---------------------------------------------------------------------------------------
+
+
+
+
+
+
 # ----------- FUNCTIONS -----------
 
 # This will make it so I don't have to do make sprite coordinates calculations everytime I want to click a sprite
@@ -188,6 +215,8 @@ def spriteClicked(coords, x, y, sprite):
     else:
 
         return False
+
+
 
 # ----------- GAME LOGIC -----------
 
@@ -240,6 +269,10 @@ if score < scoreGoal:
         iterator += 1
 
 
+
+
+
+
 ################## 
 # MAIN Game Loop -------------------------------------------------------------------------------------
 ##################
@@ -248,8 +281,7 @@ while gameOver == False:
 
     clock.tick(60)
 
-    # Background music
-    # pygame.mixer.music.play(-1)  # Loop
+    
 
     # Get the current game time
     currentTime = pygame.time.get_ticks()
@@ -321,6 +353,7 @@ while gameOver == False:
 
                     # Mech Mole Clicked
                     if mechVisible == True:
+
                         if spriteClicked(coords, mechX, mechY, mechMole):
 
                             mechClicks += 1
@@ -329,8 +362,6 @@ while gameOver == False:
                 # If the replay screen is showing
                 else:
 
-                    # Stop Music
-                    #pygame.mixer.music.stop()
 
                     # ----------- YES CLICKED -----------
                     if (coords[0] >= yesX and coords[0] <= yesX + yesText.get_width() and coords[1] >= 450 and coords[1] <= 450 + yesText.get_height()):
@@ -344,11 +375,23 @@ while gameOver == False:
                         # Restart the mer
                         gameEnd = currentTime + gameTimer
 
-                        # Return to First Phase
+                        # Reset replay screen to return to first Phase
                         replayScreen = False
 
-                        # Start Music Again
-                        # pygame.mixer.music.play(-1)  # Loop
+                        # Reset mech phase so that yes works when winning as well
+                        mechStart = False
+                        mechVisible = False
+                        mechClicks = 0
+                        mechHit = 0
+                        mechEnd = 0
+
+                        # Reset mech music
+                        mechMusicStart = False
+
+                        # Restart with First Phase music
+                        pygame.mixer.music.load("bgmusic1.mp3")
+                        pygame.mixer.music.set_volume(0.3)
+                        pygame.mixer.music.play(-1)
 
                     # ----------- NO CLICKED -----------
                     if (coords[0] >= noX and coords[0] <= noX + noText.get_width() and coords[1] >= 450 and coords[1] <= 450 + noText.get_height()):
@@ -464,6 +507,28 @@ while gameOver == False:
 
             mechCountdown = 0
             replayScreen = True
+
+
+  # ----------- MUSIC AND SOUND CONTROL -----------
+
+    # Pause the normal music during GET READY
+    if mechStart == True and mechVisible == False:
+        pygame.mixer.music.pause()
+
+    # Start Start Mech Music Only if Mech Music is  already False
+    elif mechVisible == True and mechMusicStart == False:
+
+        # Change the music and play it
+        pygame.mixer.music.load("bgmusic2.mp3")
+        pygame.mixer.music.set_volume(0.3)
+        pygame.mixer.music.play(-1)
+
+        mechMusicStart = True
+
+    # Stop music on the replay screen
+    if replayScreen == True:
+        pygame.mixer.music.stop()
+        
 
 
 
