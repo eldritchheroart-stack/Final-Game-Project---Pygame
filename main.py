@@ -50,13 +50,13 @@ mechMole = pygame.image.load("mechMole.png")
 
 
 # ----------- TIMERS -----------
-gameTimer = 20000
+gameTimer = 25000
 gameEnd = pygame.time.get_ticks() + gameTimer
 
 blueTimer = 1500
 redTimer = 2000
 
-mechTimer = 15500
+mechTimer = 20500
 mechEnd = 0
 
 
@@ -75,7 +75,7 @@ otY = height - 50
 
 # Display score -----
 score = 0
-scoreGoal = 26
+scoreGoal = 40
 scoreText = smallFont.render(f"Score: {score}", True, (255, 255, 255))
 scoreX = 10
 scoreY = 10
@@ -157,7 +157,7 @@ mechMusicStart = False
 mechHitTime = 50
 
 mechClicks = 0
-mechGoal = 65
+mechGoal = 100
 
 # Signifies start of mech phase so GET READY appears; Determines how long before mechVisible == True
 mechStart = False
@@ -300,8 +300,6 @@ while gameOver == False:
 
 
         # ----------- CLICK CHECKING -----------
-        # NOTE: Holding the button is making mech phase too easy <---- Fix soon
-
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:
 
